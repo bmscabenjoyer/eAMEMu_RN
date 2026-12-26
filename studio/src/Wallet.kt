@@ -30,7 +30,7 @@ class Wallet : Activity() {
     private var resumed = false
     private var status = State.IDLE
     private lateinit var list: ListView
-    private val reader = Reader(this) {
+    private val reader: Reader = Reader(this) {
         status = it
         cards.notifyDataSetChanged()
     }
@@ -212,7 +212,18 @@ class Wallet : Activity() {
             startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
             return
         }
-        selected = if (selected == sid && status != State.FAILED) null else sid
+        if (selected == sid && status == State.FAILED) {
+            AlertDialog.Builder(this).setTitle("${reader.failure} 실패")
+                .setMessage("리더기에서 휴대폰을 떼고 다시 시도하세요. 계속 실패하면 NFC를 껐다 켜 주세요.")
+                .setPositiveButton("다시 시도") { _, _ -> if (resumed) reader.start(selected) }
+                .setNeutralButton("NFC 설정") { _, _ -> startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }
+                .setNegativeButton("선택 해제") { _, _ ->
+                    selected = null
+                    reader.stop()
+                }.show()
+            return
+        }
+        selected = if (selected == sid) null else sid
         reader.start(selected)
     }
 
@@ -257,7 +268,7 @@ class Wallet : Activity() {
                 State.ACTIVE -> "●  NFC 사용 중"
                 State.WAITING -> "연결 중…"
                 State.OFF -> "NFC 설정 열기"
-                State.FAILED -> "연결 실패 · 다시 시도"
+                State.FAILED -> "${reader.failure} 실패"
                 State.UNSUPPORTED -> "HCE-F 미지원"
                 State.IDLE -> "탭하여 사용"
             }

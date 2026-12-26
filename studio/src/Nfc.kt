@@ -36,6 +36,9 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
     private val delays = longArrayOf(150, 350, 750, 1500)
     private val keepOn = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 
+    var failure = ""
+        private set
+
     fun stop() {
         handler.removeCallbacksAndMessages(null)
         host.window.clearFlags(keepOn)
@@ -51,6 +54,7 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
     fun start(sid: String?) {
         stop()
         if (sid == null) return
+        failure = ""
         report(State.WAITING)
         attempt(sid, 0)
     }
@@ -62,6 +66,7 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
                 return@postDelayed
             }
             try {
+                failure = "N1 · NFC 초기화"
                 val adapter = NfcAdapter.getDefaultAdapter(host)
                 if (adapter == null || !adapter.isEnabled) {
                     report(State.OFF)
@@ -69,17 +74,38 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
                 }
                 val api = NfcFCardEmulation.getInstance(adapter)
                 manager = api
-                if ((api.getSystemCodeForService(component) == "4000" ||
-                        api.registerSystemCodeForService(component, "4000")) &&
-                    api.setNfcid2ForService(component, sid) && api.enableService(host, component)) {
+                if (activate(api, sid)) {
                     host.window.addFlags(keepOn)
+                    failure = ""
                     report(State.ACTIVE)
                     return@postDelayed
                 }
             } catch (e: RuntimeException) {
-                Log.w("Studio", "NFC registration failed", e)
+                failure += when (e) {
+                    is SecurityException -> " (권한)"
+                    is IllegalArgumentException -> " (요청 오류)"
+                    is UnsupportedOperationException -> " (미지원)"
+                    else -> " (시스템 오류)"
+                }
+                Log.w("Studio", "$failure ${e.javaClass.simpleName}")
             }
             if (step < delays.lastIndex) attempt(sid, step + 1) else report(State.FAILED)
         }, delays[step])
+    }
+
+    private fun activate(api: NfcFCardEmulation, sid: String): Boolean {
+        failure = "N2 · 시스템 코드"
+        if (api.getSystemCodeForService(component) != "4000" &&
+            !api.registerSystemCodeForService(component, "4000") &&
+            api.getSystemCodeForService(component) != "4000") return false
+
+        // Android may refuse writes while the phone is in a reader's field.
+        // Never enable a different card if changing NFCID2 was rejected.
+        failure = "N3 · 카드 ID"
+        fun matches() = sid.equals(api.getNfcid2ForService(component), ignoreCase = true)
+        if (!matches() && !api.setNfcid2ForService(component, sid) && !matches()) return false
+
+        failure = "N4 · 서비스 활성화"
+        return api.enableService(host, component)
     }
 }
