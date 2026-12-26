@@ -1,0 +1,37 @@
+name: Studio APK
+on:
+  push:
+    branches: [feature/card-studio]
+    paths: ['studio/**', 'android/app/src/main/**', '.github/workflows/studio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build and verify
+        env:
+          SIGNING_FILE: ${{ secrets.STUDIO_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.STUDIO_STORE_PASS }}
+        run: |
+          if [[ -n "$SIGNING_FILE" ]]; then
+            export KEYSTORE="$RUNNER_TEMP/signing.jks"
+            printf '%s' "$SIGNING_FILE" | base64 -d > "$KEYSTORE"
+          fi
+          unset SIGNING_FILE
+          studio/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eAMEMu-Studio
+          path: studio/out/eAMEMu-Studio.apk
+          if-no-files-found: error
