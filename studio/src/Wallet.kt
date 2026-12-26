@@ -184,10 +184,23 @@ class Wallet : Activity() {
         if (result != RESULT_OK || sid !in ids) return
         val uri = data?.data ?: return
         io.execute {
-            val success = runCatching { importArt(uri, sid) }.isSuccess
+            val error = try {
+                importArt(uri, sid)
+                null
+            } catch (_: SecurityException) {
+                "사진 접근 권한이 없습니다. 사진을 다시 선택해 주세요."
+            } catch (_: ArtWriteException) {
+                "사진 저장 실패. 기기 저장 공간을 확인해 주세요."
+            } catch (_: IllegalArgumentException) {
+                "이미지를 해석할 수 없습니다. JPG 또는 PNG를 선택해 주세요."
+            } catch (_: java.io.IOException) {
+                "사진을 열 수 없습니다. 기기에 저장된 파일을 선택해 주세요."
+            } catch (e: Exception) {
+                "사진 처리 실패 (${e.javaClass.simpleName})"
+            }
             runOnUiThread {
                 if (!isDestroyed) {
-                    if (!success) toast("사진을 읽을 수 없습니다. 다른 사진을 선택해 주세요.")
+                    if (error != null) toast(error)
                     cards.notifyDataSetChanged()
                 }
             }
