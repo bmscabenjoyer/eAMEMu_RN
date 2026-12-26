@@ -1,4 +1,7 @@
 # eAMEMu (React Native)
+
+[별도 설치용 eAMEMu Studio 사용법과 빌드 방법](studio/README.md)
+
 HCE-F를 이용한 안드로이드용 e-amusement pass 에뮬레이션 앱
 
 ## 다운로드
