@@ -39,6 +39,9 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
     var failure = ""
         private set
 
+    var detail = ""
+        private set
+
     fun stop() {
         handler.removeCallbacksAndMessages(null)
         host.window.clearFlags(keepOn)
@@ -66,6 +69,7 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
                 return@postDelayed
             }
             try {
+                detail = ""
                 failure = "N1 · NFC 초기화"
                 val adapter = NfcAdapter.getDefaultAdapter(host)
                 if (adapter == null || !adapter.isEnabled) {
@@ -87,6 +91,7 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
                     is UnsupportedOperationException -> " (미지원)"
                     else -> " (시스템 오류)"
                 }
+                detail += " · ${e.javaClass.simpleName}"
                 Log.w("Studio", "$failure ${e.javaClass.simpleName}")
             }
             if (step < delays.lastIndex) attempt(sid, step + 1) else report(State.FAILED)
@@ -94,16 +99,33 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
     }
 
     private fun activate(api: NfcFCardEmulation, sid: String): Boolean {
-        failure = "N2 · 시스템 코드"
-        if (api.getSystemCodeForService(component) != "4000" &&
-            !api.registerSystemCodeForService(component, "4000") &&
-            api.getSystemCodeForService(component) != "4000") return false
+        // The APK already declares 4000. Match the original registration order.
+        failure = "N2-R · 코드 등록"
+        val registered = api.registerSystemCodeForService(component, "4000")
+        if (!registered) {
+            failure = "N2-Q · 코드 조회"
+            val code = api.getSystemCodeForService(component)
+            if (code != null && code != "4000") {
+                failure = "N2-C · 코드 불일치"
+                detail = "Android가 다른 시스템 코드를 반환했습니다."
+                return false
+            }
+            // A missing response is not proof of registration. Require the
+            // card ID and foreground service to succeed independently below.
+            if (code == null) detail = "시스템 코드 응답 없음"
+        }
 
         // Android may refuse writes while the phone is in a reader's field.
         // Never enable a different card if changing NFCID2 was rejected.
         failure = "N3 · 카드 ID"
         fun matches() = sid.equals(api.getNfcid2ForService(component), ignoreCase = true)
-        if (!matches() && !api.setNfcid2ForService(component, sid) && !matches()) return false
+        if (!matches() && !api.setNfcid2ForService(component, sid) && !matches()) {
+            if (detail.isNotEmpty()) {
+                failure = "N2-S · 서비스 응답"
+                detail += " · 카드 ID 등록도 실패했습니다."
+            }
+            return false
+        }
 
         failure = "N4 · 서비스 활성화"
         return api.enableService(host, component)

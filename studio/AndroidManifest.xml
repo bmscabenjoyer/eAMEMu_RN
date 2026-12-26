@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.nulldori.eamemu.studio" android:versionName="1.0.2" android:versionCode="3">
+    package="dev.nulldori.eamemu.studio" android:versionName="1.0.3" android:versionCode="4">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.NFC"/>
     <uses-feature android:name="android.hardware.nfc.hcef" android:required="true"/>
@@ -12,7 +12,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:name=".CardService" android:exported="true" android:permission="android.permission.BIND_NFC_SERVICE">
+        <service android:name="dev.nulldori.eamemu.studio.CardService" android:label="@string/nfc_service" android:exported="true" android:permission="android.permission.BIND_NFC_SERVICE">
             <intent-filter>
                 <action android:name="android.nfc.cardemulation.action.HOST_NFCF_SERVICE"/>
             </intent-filter>

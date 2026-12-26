@@ -26,7 +26,7 @@ java -cp "$deps/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-ref
     -classpath "$platform:$stdlib" -jvm-target 1.8 -d "$tmp/app.jar" \
     src/*.kt "$src"/java/dev/nulldori/eamemu/{A,B,E}.kt
 cp -r res "$tmp/res"
-cp -r "$src"/res/{mipmap-*,xml} "$tmp/res/"
+cp -r "$src"/res/mipmap-* "$tmp/res/"
 mkdir -p "$tmp/res/values"
 cp "$src"/res/values/ic_launcher_background.xml "$tmp/res/values/"
 cp "$src"/res/drawable/ic_launcher*.xml "$tmp/res/drawable/"
