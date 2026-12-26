@@ -12,7 +12,7 @@ import android.service.quicksettings.TileService
 import android.util.Log
 import android.view.WindowManager
 
-class CardService : HostNfcFService() {
+class StudioNfcFService : HostNfcFService() {
     override fun processNfcFPacket(packet: ByteArray, extras: Bundle?): ByteArray? = null
     override fun onDeactivated(reason: Int) {}
 }
@@ -31,7 +31,7 @@ enum class State { IDLE, WAITING, ACTIVE, FAILED, OFF, UNSUPPORTED }
 
 class Reader(private val host: Activity, private val report: (State) -> Unit) {
     private val handler = Handler(Looper.getMainLooper())
-    private val component = ComponentName(host, CardService::class.java)
+    private val component = ComponentName(host, StudioNfcFService::class.java)
     private var manager: NfcFCardEmulation? = null
     private val delays = longArrayOf(150, 350, 750, 1500)
     private val keepOn = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -41,6 +41,22 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
 
     var detail = ""
         private set
+
+    fun repair(sid: String) {
+        stop()
+        try {
+            host.refreshService(component)
+        } catch (e: RuntimeException) {
+            failure = "N2-S · 서비스 갱신"
+            detail = e.javaClass.simpleName
+            report(State.FAILED)
+            return
+        }
+        report(State.WAITING)
+        // Android batches package change notifications. stop() cancels this
+        // callback on pause, card switch, or deactivation.
+        handler.postDelayed({ start(sid) }, 10500L)
+    }
 
     fun stop() {
         handler.removeCallbacksAndMessages(null)
@@ -94,7 +110,16 @@ class Reader(private val host: Activity, private val report: (State) -> Unit) {
                 detail += " · ${e.javaClass.simpleName}"
                 Log.w("Studio", "$failure ${e.javaClass.simpleName}")
             }
-            if (step < delays.lastIndex) attempt(sid, step + 1) else report(State.FAILED)
+            if (step < delays.lastIndex) {
+                attempt(sid, step + 1)
+            } else {
+                if (failure.startsWith("N2-S")) {
+                    val check = try { host.serviceCheck(component) }
+                        catch (e: Exception) { "앱 설정 확인 실패 (${e.javaClass.simpleName})" }
+                    detail = "$check\n$detail"
+                }
+                report(State.FAILED)
+            }
         }, delays[step])
     }
 

@@ -213,11 +213,17 @@ class Wallet : Activity() {
             return
         }
         if (selected == sid && status == State.FAILED) {
+            val repair = reader.failure.startsWith("N2-S")
+            val hint = if (repair) "서비스 갱신을 누른 뒤 화면을 열어 두세요. 약 14초 후 결과가 표시됩니다."
+                else "리더기에서 휴대폰을 떼고 다시 시도하세요. 계속 실패하면 NFC를 껐다 켜 주세요."
             AlertDialog.Builder(this).setTitle("${reader.failure} 실패")
-                .setMessage(listOf(reader.detail.trim(' ', '·'),
-                    "리더기에서 휴대폰을 떼고 다시 시도하세요. 계속 실패하면 NFC를 껐다 켜 주세요.")
+                .setMessage(listOf(reader.detail.trim(' ', '·'), hint)
                     .filter { it.isNotEmpty() }.joinToString("\n\n"))
-                .setPositiveButton("다시 시도") { _, _ -> if (resumed) reader.start(selected) }
+                .setPositiveButton(if (repair) "서비스 갱신" else "다시 시도") { _, _ ->
+                    if (resumed && selected == sid) {
+                        if (repair) reader.repair(sid) else reader.start(sid)
+                    }
+                }
                 .setNeutralButton("NFC 설정") { _, _ -> startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }
                 .setNegativeButton("선택 해제") { _, _ ->
                     selected = null

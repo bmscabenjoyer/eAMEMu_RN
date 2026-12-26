@@ -1,3 +1,4 @@
 <resources>
+    <string name="app_name">eAMEMu Studio</string>
     <string name="nfc_service">eAMEMu Studio NFC-F</string>
 </resources>
